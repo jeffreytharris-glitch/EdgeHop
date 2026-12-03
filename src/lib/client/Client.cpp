@@ -226,6 +226,9 @@ void Client::enter(int32_t xAbs, int32_t yAbs, uint32_t, KeyModifierMask mask, b
   }
   m_computer->mouseMove(xAbs, yAbs);
   m_computer->enter(mask);
+
+  // EdgeHop: let the GUI play the screen-crossing effect
+  ipcSendToClient(QStringLiteral("cursorEntered"), QStringLiteral("%1,%2").arg(xAbs).arg(yAbs));
 }
 
 bool Client::leave()

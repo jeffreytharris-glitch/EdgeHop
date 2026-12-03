@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1b3d"/>
+      <stop offset="0.55" stop-color="#1f56d6"/>
+      <stop offset="1" stop-color="#2fd0f5"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.34"/>
+    </linearGradient>
+    <radialGradient id="ring" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.62" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.80" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="2" y="2" width="60" height="60" rx="14"/></clipPath>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+  <ellipse cx="32" cy="6" rx="34" ry="22" fill="url(#shine)" clip-path="url(#clip)"/>
+  <!-- two glass screens -->
+  <rect x="7.5" y="22" width="23" height="17" rx="3.5" fill="url(#glass)" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1.4"/>
+  <rect x="33.5" y="22" width="23" height="17" rx="3.5" fill="url(#glass)" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1.4"/>
+  <rect x="16" y="41.5" width="6" height="2.2" rx="1.1" fill="#ffffff" fill-opacity="0.85"/>
+  <rect x="42" y="41.5" width="6" height="2.2" rx="1.1" fill="#ffffff" fill-opacity="0.85"/>
+  <!-- ripple where the cursor crosses -->
+  <circle cx="32" cy="30.5" r="13" fill="url(#ring)" opacity="0.75"/>
+  <circle cx="32" cy="30.5" r="7.5" fill="none" stroke="#7ff0ff" stroke-width="1.1" opacity="0.9"/>
+  <circle cx="32" cy="30.5" r="8.6" fill="none" stroke="#ff7ad9" stroke-width="0.7" opacity="0.7"/>
+  <!-- cursor -->
+  <path d="M30 25.5 L30 35.2 L32.4 32.9 L34.1 36.6 L35.7 35.9 L34 32.2 L37.3 32.1 Z" fill="#ffffff" stroke="#0d1b3d" stroke-width="0.8" stroke-linejoin="round"/>
+  </svg>

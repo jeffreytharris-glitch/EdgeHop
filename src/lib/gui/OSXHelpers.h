@@ -17,3 +17,8 @@ bool isOSXInterfaceStyleDark();
 void forceAppActive();
 void macOSNativeHide();
 void installQuitHandler(std::function<bool()> shouldQuit);
+
+// EdgeHop additions
+void makeOverlayWindow(void *nsView);
+bool isMacLoginItemEnabled();
+bool setMacLoginItemEnabled(bool enabled);

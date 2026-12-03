@@ -44,6 +44,12 @@ add_library(${target} STATIC
   core/CoreProcess.h
   core/NetworkMonitor.cpp
   core/NetworkMonitor.h
+  edgehop/EdgeHopPanel.cpp
+  edgehop/EdgeHopPanel.h
+  edgehop/Pairing.cpp
+  edgehop/Pairing.h
+  edgehop/RippleOverlay.cpp
+  edgehop/RippleOverlay.h
   dialogs/AboutDialog.cpp
   dialogs/AboutDialog.h
   dialogs/AboutDialog.ui
@@ -123,4 +129,5 @@ target_link_libraries(${target}
     platform
     net
     Qt6::Widgets
+    Qt6::Network
 )

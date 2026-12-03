@@ -28,6 +28,7 @@
 class QAction;
 class QMenu;
 class QLocalServer;
+class QTimer;
 
 class DeskflowApplication;
 class LogDock;
@@ -40,6 +41,13 @@ class MainWindow;
 namespace deskflow::gui::ipc {
 class DaemonIpcClient;
 }
+
+namespace edgehop {
+class EdgeHopPanel;
+class RippleOverlay;
+}
+
+class QHostAddress;
 
 class MainWindow : public QMainWindow
 {
@@ -205,6 +213,16 @@ private:
 
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;
+
+  // EdgeHop
+  void edgehopSetup();
+  void edgehopSyncRole();
+  void edgehopArrange();
+  void edgehopConnectTo(const QHostAddress &address);
+  void edgehopRefit();
+  edgehop::EdgeHopPanel *m_edgehopPanel = nullptr;
+  edgehop::RippleOverlay *m_ripple = nullptr;
+  QTimer *m_rediscoverTimer = nullptr;
   QString m_currentIpAddress;
 
   // Server IP strategy optimization

@@ -262,6 +262,43 @@ void ServerConfig::addClient(const QString &clientName)
   m_computers.addComputerByPriority(Computer(clientName));
 }
 
+void ServerConfig::arrangeTwoComputers(const QString &clientName, const QString &side, bool swapCtrlSuper)
+{
+  const auto serverName = Settings::value(Settings::Core::ComputerName).toString();
+  const auto savedHotkeys = m_Hotkeys;
+  setupComputers();
+  m_Hotkeys = savedHotkeys;
+
+  const int center = (m_rows / 2) * m_columns + m_columns / 2;
+  int clientIndex = center - 1;
+  if (side == QLatin1String("right"))
+    clientIndex = center + 1;
+  else if (side == QLatin1String("top"))
+    clientIndex = center - m_columns;
+  else if (side == QLatin1String("bottom"))
+    clientIndex = center + m_columns;
+
+  m_computers[center].setName(serverName);
+  m_computers[center].markAsServer();
+  const bool placeClient = !clientName.isEmpty() && clientName != serverName && clientIndex >= 0 &&
+                           clientIndex < m_computers.size();
+  if (placeClient)
+    m_computers[clientIndex].setName(clientName);
+
+  commit();
+
+  if (placeClient) {
+    Settings::setValue(
+        Settings::Computer::ModifierCtrl.arg(clientName), swapCtrlSuper ? QStringLiteral("super") : QStringLiteral("ctrl")
+    );
+    Settings::setValue(
+        Settings::Computer::ModifierSuper.arg(clientName), swapCtrlSuper ? QStringLiteral("ctrl") : QStringLiteral("super")
+    );
+  }
+
+  recall();
+}
+
 void ServerConfig::setConfigFile(const QString &configFile) const
 {
   Settings::setValue(Settings::Server::ExternalConfigFile, configFile);

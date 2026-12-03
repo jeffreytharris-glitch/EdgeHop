@@ -438,6 +438,11 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
 
   LOG_INFO("switch from \"%s\" to \"%s\" at %d,%d", getName(m_active).c_str(), getName(dst).c_str(), x, y);
 
+  // EdgeHop: let the GUI play the screen-crossing effect when the cursor comes home
+  if (m_active != dst && dst == m_primaryClient) {
+    ipcSendToClient(QStringLiteral("cursorEntered"), QStringLiteral("%1,%2").arg(x).arg(y));
+  }
+
   // stop waiting to switch
   stopSwitch();
 

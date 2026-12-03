@@ -41,7 +41,7 @@
 
 	<!-- Local Lan Entitlements -->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>This app uses local network permissions for communication between a Deskflow server and clients.</string>
+	<string>This app uses local network permissions for communication between your computers, and to find your other computer when pairing.</string>
 	<key>com.apple.security.networking.local</key>
 	<true/>
 

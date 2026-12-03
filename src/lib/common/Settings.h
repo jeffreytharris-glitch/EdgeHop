@@ -342,11 +342,12 @@ private:
   // When checking the default values this list contains the ones that default to false.
   inline static const QStringList m_defaultFalseValues = {
       Gui::Autohide
-    , Gui::AutoStartCore
+    , Gui::AutoUpdateCheck
     , Gui::ShownFirstConnectedMessage
     , Gui::ShownServerFirstStartMessage
     , Gui::ShowVersionInTitle
     , Gui::IgnoreMissingKeyboardLayouts
+    , Gui::LogExpanded
     , Core::PreventSleep
     , Core::EnableEnterCommand
     , Core::EnableExitCommand
@@ -372,7 +373,7 @@ private:
       Core::UseHooks
     , Gui::CloseToTray
     , Gui::CloseReminder
-    , Gui::LogExpanded
+    , Gui::AutoStartCore
     , Gui::SymbolicTrayIcon
     , Security::TlsEnabled
     , Security::CheckPeers

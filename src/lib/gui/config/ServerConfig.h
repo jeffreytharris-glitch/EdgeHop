@@ -56,6 +56,12 @@ public:
   QString configFile() const;
   bool useExternalConfig() const;
   void addClient(const QString &clientName);
+  /**
+   * @brief EdgeHop: lay out exactly two computers, this one in the middle and the client on one side.
+   * @param side where the client sits relative to this computer: left, right, top or bottom
+   * @param swapCtrlSuper make Ctrl act as Super (Cmd/Win) and vice versa on the client
+   */
+  void arrangeTwoComputers(const QString &clientName, const QString &side, bool swapCtrlSuper);
 
 private:
   void recall();

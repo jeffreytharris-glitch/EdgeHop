@@ -32,6 +32,14 @@
 #include "net/FingerprintDatabase.h"
 #include "widgets/StatusBar.h"
 
+#include "edgehop/EdgeHopPanel.h"
+#include "edgehop/RippleOverlay.h"
+
+#include <QCursor>
+#include <QHostAddress>
+#include <QTimer>
+#include <QVBoxLayout>
+
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -84,6 +92,7 @@ MainWindow::MainWindow()
       m_networkMonitor{new NetworkMonitor(this)}
 {
   ui->setupUi(this);
+  edgehopSetup();
 
   setWindowIcon(QIcon::fromTheme(kRevFqdnName));
 
@@ -529,6 +538,7 @@ void MainWindow::coreModeToggled(bool checked)
   Settings::save();
 
   updateModeControls();
+  edgehopSyncRole();
 }
 
 void MainWindow::updateModeControls()
@@ -537,8 +547,9 @@ void MainWindow::updateModeControls()
   const bool isServer = mode == Settings::CoreMode::Server;
   const bool isClient = mode == Settings::CoreMode::Client;
 
-  ui->serverOptions->setVisible(isServer);
-  ui->clientOptions->setVisible(isClient);
+  const bool advanced = edgehop::EdgeHopPanel::showAdvanced();
+  ui->serverOptions->setVisible(isServer && advanced);
+  ui->clientOptions->setVisible(isClient && advanced);
   ui->lblNoMode->setVisible(!isServer && !isClient);
   toggleCanRunCore(canRunCore());
 
@@ -1003,6 +1014,23 @@ void MainWindow::coreConnectionStateChanged(ConnectionState state)
 
   updateStatus();
 
+  if (m_edgehopPanel) {
+    switch (state) {
+    case ConnectionState::Connected:
+      m_edgehopPanel->setConnectionText(tr("● Connected"));
+      break;
+    case ConnectionState::Connecting:
+      m_edgehopPanel->setConnectionText(tr("Connecting…"));
+      break;
+    case ConnectionState::Listening:
+      m_edgehopPanel->setConnectionText(tr("Waiting for the other computer…"));
+      break;
+    default:
+      m_edgehopPanel->setConnectionText(tr("Not connected"));
+      break;
+    }
+  }
+
   // always assume connection is not secure when connection changes
   // to anything except connected. the only way the padlock shows is
   // when the correct TLS version string is detected.
@@ -1361,4 +1389,101 @@ bool MainWindow::canRunCore() const
   const bool isServer = mode == Settings::CoreMode::Server;
   const bool isClient = mode == Settings::CoreMode::Client;
   return ((isServer || isClient) && (isClient && !ui->cbHostname->currentText().isEmpty()) || isServer);
+}
+
+//////////////////////////////////////////////////////////////////////////////
+// EdgeHop
+//////////////////////////////////////////////////////////////////////////////
+
+void MainWindow::edgehopSetup()
+{
+  m_edgehopPanel = new edgehop::EdgeHopPanel(ui->topLevelWidget);
+  if (auto *layout = qobject_cast<QVBoxLayout *>(ui->topLevelWidget->layout()))
+    layout->insertWidget(1, m_edgehopPanel);
+
+  m_ripple = new edgehop::RippleOverlay();
+  connect(this, &QObject::destroyed, m_ripple, &QObject::deleteLater);
+  connect(&m_coreProcess, &CoreProcess::cursorEntered, this, [this] {
+    if (edgehop::EdgeHopPanel::rippleEnabled())
+      m_ripple->play(QCursor::pos());
+  });
+
+  connect(m_edgehopPanel, &edgehop::EdgeHopPanel::arrangeRequested, this, &MainWindow::edgehopArrange);
+  connect(m_edgehopPanel, &edgehop::EdgeHopPanel::connectRequested, this, &MainWindow::edgehopConnectTo);
+  connect(m_edgehopPanel, &edgehop::EdgeHopPanel::advancedChanged, this, [this](bool) {
+    updateModeControls();
+    edgehopRefit();
+  });
+
+  // A paired client keeps looking for its server while disconnected, so a new IP address
+  // (router restart, laptop on another Wi-Fi band) is picked up automatically.
+  m_rediscoverTimer = new QTimer(this);
+  m_rediscoverTimer->setInterval(6000);
+  connect(m_rediscoverTimer, &QTimer::timeout, this, [this] {
+    if (m_coreProcess.mode() == CoreMode::Client && edgehop::PairingService::isPaired() &&
+        m_coreProcess.connectionState() != ConnectionState::Connected) {
+      m_edgehopPanel->pairing()->discover();
+    }
+  });
+  m_rediscoverTimer->start();
+}
+
+void MainWindow::edgehopSyncRole()
+{
+  if (!m_edgehopPanel)
+    return;
+  using Role = edgehop::PairingService::Role;
+  const auto mode = m_coreProcess.mode();
+  m_edgehopPanel->setRole(
+      mode == CoreMode::Server ? Role::Server : (mode == CoreMode::Client ? Role::Client : Role::None)
+  );
+  edgehopRefit();
+}
+
+void MainWindow::edgehopArrange()
+{
+  if (m_coreProcess.mode() != CoreMode::Server)
+    return;
+  const auto peer = Settings::value(edgehop::keys::PeerName).toString();
+  if (peer.isEmpty())
+    return;
+
+  const bool thisIsMac = edgehop::PairingService::osName() == QLatin1String("mac");
+  const bool peerIsMac = Settings::value(edgehop::keys::PeerOs).toString() == QLatin1String("mac");
+  const bool swap = edgehop::EdgeHopPanel::swapModifiers() && (thisIsMac != peerIsMac);
+
+  m_serverConfig.arrangeTwoComputers(peer, edgehop::EdgeHopPanel::peerSide(), swap);
+  Settings::save();
+
+  if (m_coreProcess.isStarted())
+    m_coreProcess.restart();
+  else
+    startCore();
+}
+
+void MainWindow::edgehopConnectTo(const QHostAddress &address)
+{
+  if (m_coreProcess.mode() != CoreMode::Client)
+    return;
+  const auto host = address.toString();
+  const bool changed = Settings::value(Settings::Client::RemoteHost).toString() != host;
+  if (changed)
+    ui->cbHostname->setCurrentText(host); // updates the core address and the saved setting
+
+  if (!m_coreProcess.isStarted())
+    startCore();
+  else if (changed)
+    m_coreProcess.restart();
+}
+
+void MainWindow::edgehopRefit()
+{
+  if (Settings::value(Settings::Gui::LogExpanded).toBool() || !isVisible())
+    return;
+  QTimer::singleShot(0, this, [this] {
+    setFixedSize(16777215, 16777215);
+    setMinimumSize(0, 0);
+    adjustSize();
+    setFixedSize(size());
+  });
 }

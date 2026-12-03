@@ -13,6 +13,7 @@
 #import <UserNotifications/UNNotificationContent.h>
 #import <UserNotifications/UNNotificationTrigger.h>
 #import <UserNotifications/UNUserNotificationCenter.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 #import <QtGlobal>
@@ -154,4 +155,54 @@ void installQuitHandler(std::function<bool()> shouldQuit)
                                                                 Q_UNUSED(note)
                                                                 s_isSystemShuttingDown = YES;
                                                               }];
+}
+
+// ---- EdgeHop additions --------------------------------------------------
+
+void makeOverlayWindow(void *nsView)
+{
+  NSView *view = (__bridge NSView *)nsView;
+  NSWindow *window = view.window;
+  if (window == nil)
+    return;
+  window.level = NSScreenSaverWindowLevel;
+  window.ignoresMouseEvents = YES;
+  window.hasShadow = NO;
+  window.opaque = NO;
+  window.backgroundColor = [NSColor clearColor];
+  window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary |
+                              NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle;
+  if ([window respondsToSelector:@selector(setHidesOnDeactivate:)])
+    [(NSPanel *)window setHidesOnDeactivate:NO];
+}
+
+// SMAppService (macOS 13+) is looked up at runtime so no extra framework needs linking.
+static id edgehopMainAppService()
+{
+  Class cls = NSClassFromString(@"SMAppService");
+  if (cls == nil || ![cls respondsToSelector:@selector(mainAppService)])
+    return nil;
+  return ((id(*)(id, SEL))objc_msgSend)(cls, @selector(mainAppService));
+}
+
+bool isMacLoginItemEnabled()
+{
+  id service = edgehopMainAppService();
+  if (service == nil)
+    return false;
+  const NSInteger status = ((NSInteger(*)(id, SEL))objc_msgSend)(service, @selector(status));
+  return status == 1; // SMAppServiceStatusEnabled
+}
+
+bool setMacLoginItemEnabled(bool enabled)
+{
+  id service = edgehopMainAppService();
+  if (service == nil)
+    return false;
+  NSError *error = nil;
+  SEL sel = enabled ? @selector(registerAndReturnError:) : @selector(unregisterAndReturnError:);
+  const BOOL ok = ((BOOL(*)(id, SEL, NSError **))objc_msgSend)(service, sel, &error);
+  if (!ok && error != nil)
+    qWarning("edgehop: login item change failed: %s", error.localizedDescription.UTF8String);
+  return ok;
 }
