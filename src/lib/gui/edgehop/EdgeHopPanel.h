@@ -17,6 +17,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QStackedWidget;
+class QTimer;
 
 namespace edgehop {
 
@@ -64,6 +65,8 @@ private:
   PairingService *m_pairing;
   PairingService::Role m_role = PairingService::Role::None;
   QList<PeerInfo> m_found;
+  QList<QHostAddress> m_pairedSeen; // addresses our paired server answered from in this round
+  QTimer *m_decideTimer = nullptr;
 
   QLabel *m_title = nullptr;
   QLabel *m_status = nullptr;

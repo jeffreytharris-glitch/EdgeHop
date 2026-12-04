@@ -27,10 +27,14 @@ jobs:
             vcpkg-triplet: x64-windows-release
             arch: amd64
             qt-version: "6.12"
+          # Built on an Intel Mac and cross-compiled for Apple silicon (M1 and newer): GitHub's
+          # Apple silicon runners are often out of capacity, Intel ones aren't. Qt ships
+          # universal binaries; OpenSSL is built for arm64 in a step below.
           - name: macos-apple-silicon
-            runs-on: macos-15
-            qt-version: "6.12"
-            config-args: '-DCMAKE_OSX_ARCHITECTURES="arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=14'
+            runs-on: macos-15-intel
+            qt-version: "6.9.3"
+            cross-arm64: true
+            config-args: '-DCMAKE_OSX_ARCHITECTURES="arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12 -DCMAKE_OSX_SYSROOT=/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -DOPENSSL_ROOT_DIR=$HOME/openssl-arm64 -DOPENSSL_USE_STATIC_LIBS=TRUE'
           - name: macos-intel
             runs-on: macos-15-intel
             qt-version: "6.9.3"
@@ -56,6 +60,17 @@ jobs:
           qt-version: ${{ matrix.target.qt-version }}
           vcpkg-triplet: ${{ matrix.target.vcpkg-triplet }}
 
+      - name: Build OpenSSL for Apple silicon
+        if: ${{ matrix.target.cross-arm64 }}
+        shell: bash
+        run: |
+          git clone --depth 1 --branch openssl-3.5 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl"
+          cd "$RUNNER_TEMP/openssl"
+          ./Configure darwin64-arm64-cc no-shared no-tests no-docs no-apps --prefix="$HOME/openssl-arm64" -mmacosx-version-min=12.0
+          make -j"$(sysctl -n hw.ncpu)" build_libs >/dev/null
+          make install_dev >/dev/null
+          lipo -info "$HOME/openssl-arm64/lib/libssl.a"
+
       - name: Configure
         run: >
           cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DSKIP_BUILD_TESTS=ON
@@ -75,6 +90,16 @@ jobs:
             echo "package attempt $i failed, retrying"; sleep 2
           done
           exit 1
+
+      - name: Check the app's architecture
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=$(find build -maxdepth 3 -name "EdgeHop.app" -type d | head -1)
+          echo "app: $app"
+          lipo -info "$app/Contents/MacOS/EdgeHop"
+          lipo -info "$app/Contents/MacOS/deskflow-core" || true
+          codesign --verify --deep --strict "$app" && echo "signature OK"
 
       - name: Collect installers
         shell: bash
@@ -111,4 +136,4 @@ jobs:
           ls -la dist
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest dist/* --target "${{ github.sha }}" --title "Latest EdgeHop build" \
-            --notes "Windows: EdgeHop-*-win-x64.msi · Mac with Apple silicon (M1 or newer): EdgeHop-*-macos-arm64.dmg · Older Intel Mac: EdgeHop-*-macos-x64.dmg"
+            --notes "Windows: EdgeHop-*-win-x64.msi · Mac with Apple silicon (M1 or newer): EdgeHop-*-macos-arm64.dmg · Older Intel Mac: EdgeHop-*-macos-x86_64.dmg"

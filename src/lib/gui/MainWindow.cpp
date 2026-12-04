@@ -36,6 +36,7 @@
 #include "edgehop/LiquidOverlay.h"
 
 #include <QCursor>
+#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -1020,7 +1021,12 @@ void MainWindow::coreConnectionStateChanged(ConnectionState state)
       m_edgehopPanel->setConnectionText(tr("● Connected"));
       break;
     case ConnectionState::Connecting:
-      m_edgehopPanel->setConnectionText(tr("Connecting…"));
+      if (m_coreProcess.mode() == CoreMode::Client)
+        m_edgehopPanel->setConnectionText(
+            tr("Connecting to %1…").arg(Settings::value(Settings::Client::RemoteHost).toString())
+        );
+      else
+        m_edgehopPanel->setConnectionText(tr("Connecting…"));
       break;
     case ConnectionState::Listening:
       m_edgehopPanel->setConnectionText(tr("Waiting for the other computer…"));
@@ -1497,13 +1503,22 @@ void MainWindow::edgehopConnectTo(const QHostAddress &address)
     return;
   const auto host = address.toString();
   const bool changed = Settings::value(Settings::Client::RemoteHost).toString() != host;
+
+  // never bounce the connection more than once every 20 seconds
+  static QElapsedTimer lastRestart;
+  if (changed && m_coreProcess.isStarted() && lastRestart.isValid() && lastRestart.elapsed() < 20000)
+    return;
+
   if (changed)
     ui->cbHostname->setCurrentText(host); // updates the core address and the saved setting
 
-  if (!m_coreProcess.isStarted())
+  if (!m_coreProcess.isStarted()) {
     startCore();
-  else if (changed)
+    lastRestart.start();
+  } else if (changed) {
     m_coreProcess.restart();
+    lastRestart.start();
+  }
 }
 
 void MainWindow::edgehopRefit()

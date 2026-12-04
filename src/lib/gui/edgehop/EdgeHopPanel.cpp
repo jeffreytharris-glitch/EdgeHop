@@ -317,6 +317,22 @@ EdgeHopPanel::EdgeHopPanel(QWidget *parent) : QFrame(parent), m_pairing{new Pair
     m_search->click();
   });
 
+  // Rediscovery collects every address the paired server answers from (a PC with Wi-Fi and
+  // Ethernet, or a Mac with a VPN, can answer more than once) and decides once per round:
+  // keep the current address if it's among them, otherwise switch to the first one.
+  m_decideTimer = new QTimer(this);
+  m_decideTimer->setSingleShot(true);
+  m_decideTimer->setInterval(3600);
+  connect(m_decideTimer, &QTimer::timeout, this, [this] {
+    if (m_pairedSeen.isEmpty())
+      return;
+    const QHostAddress current(Settings::value(Settings::Client::RemoteHost).toString());
+    const bool keep = !current.isNull() && m_pairedSeen.contains(current);
+    const QHostAddress chosen = keep ? current : m_pairedSeen.first();
+    m_pairedSeen.clear();
+    Q_EMIT connectRequested(chosen);
+  });
+
   connect(m_pairing, &PairingService::peerFound, this, &EdgeHopPanel::onPeerFound);
   connect(m_pairing, &PairingService::pairingSucceeded, this, &EdgeHopPanel::onPaired);
   connect(m_pairing, &PairingService::pairingFailed, this, &EdgeHopPanel::onPairFailed);
@@ -396,7 +412,10 @@ void EdgeHopPanel::onPeerFound(const PeerInfo &peer)
   const auto pairedFp = Settings::value(keys::PeerFingerprint).toString();
   if (!pairedFp.isEmpty() && QString::fromLatin1(peer.fingerprint.toHex()) == pairedFp) {
     // our paired server answered (possibly from a new IP address after a router restart)
-    Q_EMIT connectRequested(peer.address);
+    if (!m_pairedSeen.contains(peer.address))
+      m_pairedSeen.append(peer.address);
+    if (!m_decideTimer->isActive())
+      m_decideTimer->start();
     return;
   }
 

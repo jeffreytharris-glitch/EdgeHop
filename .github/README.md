@@ -18,7 +18,7 @@ Every change pushed to `master` is built by GitHub Actions and published on the 
 |---|---|
 | Windows PC | `EdgeHop-…-win-x64.msi` |
 | Mac with Apple silicon (M1 or newer) | `EdgeHop-…-macos-arm64.dmg` |
-| Intel Mac | `EdgeHop-…-macos-x64.dmg` |
+| Intel Mac | `EdgeHop-…-macos-x86_64.dmg` |
 
 ## Setup
 
