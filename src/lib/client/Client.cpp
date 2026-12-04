@@ -238,6 +238,9 @@ bool Client::leave()
   }
   m_active = false;
 
+  // EdgeHop: the GUI plays the "pop" where the cursor left
+  ipcSendToClient(QStringLiteral("cursorLeft"), QString());
+
   m_computer->leave();
 
   if (m_enableClipboard) {

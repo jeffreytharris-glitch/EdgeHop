@@ -441,6 +441,8 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
   // EdgeHop: let the GUI play the screen-crossing effect when the cursor comes home
   if (m_active != dst && dst == m_primaryClient) {
     ipcSendToClient(QStringLiteral("cursorEntered"), QStringLiteral("%1,%2").arg(x).arg(y));
+  } else if (m_active != dst && m_active == m_primaryClient) {
+    ipcSendToClient(QStringLiteral("cursorLeft"), QStringLiteral("%1,%2").arg(x).arg(y));
   }
 
   // stop waiting to switch
@@ -958,6 +960,9 @@ bool Server::shouldSwitchTwoTap() const
   return (m_switchTwoTapArmed && m_switchTwoTapTimer.getTime() <= m_switchTwoTapDelay);
 }
 
+//! EdgeHop: true while a timed edge switch is being carried out (so it isn't reported as a cancel)
+static bool s_edgehopSwitching = false;
+
 void Server::startSwitchWait(int32_t x, int32_t y)
 {
   stopSwitchWait();
@@ -965,6 +970,14 @@ void Server::startSwitchWait(int32_t x, int32_t y)
   m_switchWaitY = y;
   m_switchWaitTimer = m_events->newOneShotTimer(m_switchWaitDelay, this);
   LOG_VERBOSE("waiting to switch");
+
+  // EdgeHop: the GUI shows the cursor pressing into the screen edge while we wait
+  ipcSendToClient(
+      QStringLiteral("edgePush"),
+      QStringLiteral("start,%1,%2")
+          .arg(static_cast<int>(m_switchWaitDelay * 1000.0))
+          .arg(m_active == m_primaryClient ? QStringLiteral("local") : QStringLiteral("remote"))
+  );
 }
 
 void Server::stopSwitchWait()
@@ -972,6 +985,13 @@ void Server::stopSwitchWait()
   if (m_switchWaitTimer != nullptr) {
     m_events->deleteTimer(m_switchWaitTimer);
     m_switchWaitTimer = nullptr;
+    if (!s_edgehopSwitching) {
+      ipcSendToClient(
+          QStringLiteral("edgePush"),
+          QStringLiteral("cancel,0,%1")
+              .arg(m_active == m_primaryClient ? QStringLiteral("local") : QStringLiteral("remote"))
+      );
+    }
   }
 }
 
@@ -1288,7 +1308,9 @@ void Server::handleSwitchWaitTimeout()
   }
 
   // switch computer
+  s_edgehopSwitching = true;
   switchComputer(m_switchComputer, m_switchWaitX, m_switchWaitY, false);
+  s_edgehopSwitching = false;
 }
 
 void Server::handleClientDisconnected(BaseClientProxy *client)

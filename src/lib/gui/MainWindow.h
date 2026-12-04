@@ -44,7 +44,7 @@ class DaemonIpcClient;
 
 namespace edgehop {
 class EdgeHopPanel;
-class RippleOverlay;
+class LiquidOverlay;
 }
 
 class QHostAddress;
@@ -221,7 +221,7 @@ private:
   void edgehopConnectTo(const QHostAddress &address);
   void edgehopRefit();
   edgehop::EdgeHopPanel *m_edgehopPanel = nullptr;
-  edgehop::RippleOverlay *m_ripple = nullptr;
+  edgehop::LiquidOverlay *m_liquid = nullptr;
   QTimer *m_rediscoverTimer = nullptr;
   QString m_currentIpAddress;
 

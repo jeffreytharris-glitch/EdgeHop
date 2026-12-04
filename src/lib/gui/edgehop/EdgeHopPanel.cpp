@@ -248,7 +248,9 @@ EdgeHopPanel::EdgeHopPanel(QWidget *parent) : QFrame(parent), m_pairing{new Pair
   m_swap = new QCheckBox(tr("Swap ⌘ Command and Ctrl"), this);
   m_swap->setToolTip(tr("When the Mac and PC trade keyboards, ⌘ acts as Ctrl on the PC and Ctrl acts as ⌘ on the Mac, "
                         "so shortcuts like copy and paste work the way your fingers expect."));
-  m_ripple = new QCheckBox(tr("Ripple when the cursor crosses"), this);
+  m_ripple = new QCheckBox(tr("Liquid glass crossing"), this);
+  m_ripple->setToolTip(tr("The screen edge resists for a moment like thick goo, then the cursor pops through "
+                          "with a rainbow liquid-glass effect."));
   m_login = new QCheckBox(tr("Start at login"), this);
   m_advanced = new QCheckBox(tr("Advanced"), this);
   options->addWidget(m_swap);
@@ -283,8 +285,9 @@ EdgeHopPanel::EdgeHopPanel(QWidget *parent) : QFrame(parent), m_pairing{new Pair
     Settings::setValue(keys::SwapModifiers, on ? QStringLiteral("true") : QStringLiteral("false"));
     Q_EMIT arrangeRequested();
   });
-  connect(m_ripple, &QCheckBox::toggled, this, [](bool on) {
+  connect(m_ripple, &QCheckBox::toggled, this, [this](bool on) {
     Settings::setValue(keys::Ripple, on ? QStringLiteral("true") : QStringLiteral("false"));
+    Q_EMIT arrangeRequested(); // the edge's resistance comes and goes with the effect
   });
   connect(m_login, &QCheckBox::toggled, this, [](bool on) { setLoginItemEnabled(on); });
   connect(m_advanced, &QCheckBox::toggled, this, [this](bool on) {

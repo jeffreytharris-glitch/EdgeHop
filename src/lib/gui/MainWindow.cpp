@@ -33,7 +33,7 @@
 #include "widgets/StatusBar.h"
 
 #include "edgehop/EdgeHopPanel.h"
-#include "edgehop/RippleOverlay.h"
+#include "edgehop/LiquidOverlay.h"
 
 #include <QCursor>
 #include <QHostAddress>
@@ -1401,11 +1401,33 @@ void MainWindow::edgehopSetup()
   if (auto *layout = qobject_cast<QVBoxLayout *>(ui->topLevelWidget->layout()))
     layout->insertWidget(1, m_edgehopPanel);
 
-  m_ripple = new edgehop::RippleOverlay();
-  connect(this, &QObject::destroyed, m_ripple, &QObject::deleteLater);
+  m_liquid = new edgehop::LiquidOverlay();
+  connect(this, &QObject::destroyed, m_liquid, &QObject::deleteLater);
   connect(&m_coreProcess, &CoreProcess::cursorEntered, this, [this] {
+    if (edgehop::EdgeHopPanel::rippleEnabled()) // give the core a moment to place the cursor
+      QTimer::singleShot(12, m_liquid, &edgehop::LiquidOverlay::emerge);
+  });
+  connect(&m_coreProcess, &CoreProcess::cursorLeft, this, [this] {
     if (edgehop::EdgeHopPanel::rippleEnabled())
-      m_ripple->play(QCursor::pos());
+      m_liquid->popOut();
+  });
+  connect(&m_coreProcess, &CoreProcess::edgePush, this, [this](bool start, int ms, bool remote) {
+    if (!edgehop::EdgeHopPanel::rippleEnabled())
+      return;
+    if (remote) // the cursor is on the other computer: let its EdgeHop draw the press
+      m_edgehopPanel->pairing()->sendFx(start ? QByteArray("PUSH ") + QByteArray::number(ms) : QByteArray("CANCEL"));
+    else if (start)
+      m_liquid->pressStart(ms);
+    else
+      m_liquid->pressCancel();
+  });
+  connect(m_edgehopPanel->pairing(), &edgehop::PairingService::fxReceived, this, [this](bool start, int ms) {
+    if (!edgehop::EdgeHopPanel::rippleEnabled())
+      return;
+    if (start)
+      m_liquid->pressStart(ms);
+    else
+      m_liquid->pressCancel();
   });
 
   connect(m_edgehopPanel, &edgehop::EdgeHopPanel::arrangeRequested, this, &MainWindow::edgehopArrange);
@@ -1418,12 +1440,14 @@ void MainWindow::edgehopSetup()
   // A paired client keeps looking for its server while disconnected, so a new IP address
   // (router restart, laptop on another Wi-Fi band) is picked up automatically.
   m_rediscoverTimer = new QTimer(this);
-  m_rediscoverTimer->setInterval(6000);
+  m_rediscoverTimer->setInterval(3000);
   connect(m_rediscoverTimer, &QTimer::timeout, this, [this] {
-    if (m_coreProcess.mode() == CoreMode::Client && edgehop::PairingService::isPaired() &&
-        m_coreProcess.connectionState() != ConnectionState::Connected) {
+    if (m_coreProcess.mode() != CoreMode::Client || !edgehop::PairingService::isPaired())
+      return;
+    if (m_coreProcess.connectionState() != ConnectionState::Connected)
       m_edgehopPanel->pairing()->discover();
-    }
+    else // let the server know where to send the "press" effect cues
+      m_edgehopPanel->pairing()->sendAlive(QHostAddress(Settings::value(Settings::Client::RemoteHost).toString()));
   });
   m_rediscoverTimer->start();
 }
@@ -1451,6 +1475,12 @@ void MainWindow::edgehopArrange()
   const bool thisIsMac = edgehop::PairingService::osName() == QLatin1String("mac");
   const bool peerIsMac = Settings::value(edgehop::keys::PeerOs).toString() == QLatin1String("mac");
   const bool swap = edgehop::EdgeHopPanel::swapModifiers() && (thisIsMac != peerIsMac);
+
+  // the "thick goo" resistance: the edge holds the cursor briefly before letting it through
+  const bool liquid = edgehop::EdgeHopPanel::rippleEnabled();
+  Settings::setValue(Settings::Server::EnableSwitchDelay, liquid);
+  if (liquid)
+    Settings::setValue(Settings::Server::SwitchDelay, 340);
 
   m_serverConfig.arrangeTwoComputers(peer, edgehop::EdgeHopPanel::peerSide(), swap);
   Settings::save();

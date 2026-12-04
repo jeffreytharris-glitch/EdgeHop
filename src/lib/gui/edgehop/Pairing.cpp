@@ -268,6 +268,21 @@ void PairingService::pairWith(const PeerInfo &server, const QString &code)
   m_retryTimer->start();
 }
 
+void PairingService::sendAlive(const QHostAddress &server)
+{
+  if (m_role != Role::Client || server.isNull())
+    return;
+  m_fxServerAddress = server;
+  send(kMagic + " ALIVE " + ownFingerprint().toHex(), server, kPairPort);
+}
+
+void PairingService::sendFx(const QByteArray &fx)
+{
+  if (m_role != Role::Server || m_fxClientAddress.isNull())
+    return;
+  send(kMagic + " FX " + fx, m_fxClientAddress, m_fxClientPort);
+}
+
 void PairingService::sendPair3()
 {
   send(kMagic + " PAIR3 " + m_nonceC.toHex() + ' ' + m_nonceS.toHex() + ' ' + m_macC.toHex(), m_target.address, kPairPort);
@@ -335,6 +350,14 @@ void PairingService::handleServer(const QStringList &f, const QHostAddress &from
         kMagic + " HERE " + enc(ownName()).toUtf8() + ' ' + osName().toUtf8() + ' ' + ownFingerprint().toHex(), from,
         port
     );
+    return;
+  }
+
+  if (cmd == QLatin1String("ALIVE") && f.size() >= 3) {
+    if (f.at(2) == Settings::value(keys::PeerFingerprint).toString()) {
+      m_fxClientAddress = from;
+      m_fxClientPort = port;
+    }
     return;
   }
 
@@ -417,6 +440,16 @@ void PairingService::handleClient(const QStringList &f, const QHostAddress &from
     if (!isHex(f.at(4), kFingerprintBytes))
       return;
     Q_EMIT peerFound({dec(f.at(2)), f.at(3), from, QByteArray::fromHex(f.at(4).toLatin1())});
+    return;
+  }
+
+  if (cmd == QLatin1String("FX") && f.size() >= 3) {
+    if (from != m_fxServerAddress)
+      return;
+    if (f.at(2) == QLatin1String("PUSH"))
+      Q_EMIT fxReceived(true, f.size() >= 4 ? f.at(3).toInt() : 340);
+    else if (f.at(2) == QLatin1String("CANCEL"))
+      Q_EMIT fxReceived(false, 0);
     return;
   }
 

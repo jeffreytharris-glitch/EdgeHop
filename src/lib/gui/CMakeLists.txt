@@ -48,8 +48,8 @@ add_library(${target} STATIC
   edgehop/EdgeHopPanel.h
   edgehop/Pairing.cpp
   edgehop/Pairing.h
-  edgehop/RippleOverlay.cpp
-  edgehop/RippleOverlay.h
+  edgehop/LiquidOverlay.cpp
+  edgehop/LiquidOverlay.h
   dialogs/AboutDialog.cpp
   dialogs/AboutDialog.h
   dialogs/AboutDialog.ui

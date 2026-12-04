@@ -86,10 +86,17 @@ public:
   //! Client: pair with a server that answered discover().
   void pairWith(const PeerInfo &server, const QString &code);
 
+  //! Client: tell the paired server where to send visual-effect cues (sent every few seconds).
+  void sendAlive(const QHostAddress &server);
+  //! Server: send a visual-effect cue ("PUSH <ms>" or "CANCEL") to the paired client.
+  void sendFx(const QByteArray &fx);
+
 Q_SIGNALS:
   void peerFound(const edgehop::PeerInfo &peer);
   void pairingSucceeded(const edgehop::PeerInfo &peer);
   void pairingFailed(const QString &reason);
+  //! Client: the server says the cursor is pressing into (or backing away from) this screen's edge.
+  void fxReceived(bool pushStart, int durationMs);
 
 private:
   struct ServerPending
@@ -145,6 +152,11 @@ private:
   QString m_serverOs;
   QByteArray m_serverFingerprint;
   int m_retries = 0;
+
+  // effect cues
+  QHostAddress m_fxClientAddress;
+  quint16 m_fxClientPort = 0;
+  QHostAddress m_fxServerAddress;
 };
 
 } // namespace edgehop

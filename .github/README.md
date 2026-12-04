@@ -7,7 +7,7 @@ EdgeHop is a customized build of [Deskflow](https://github.com/deskflow/deskflow
 - **Auto-pairing.** The computers find each other on your network, and you pair them once with a short code. You never type IP addresses or approve security fingerprints, and EdgeHop finds the other computer again if its IP address changes.
 - **Simple two-computer setup.** You only answer "where is the other computer?" (left, right, above or below). The Deskflow screen grid is still there under **Advanced**.
 - **Sensible defaults.** ⌘ and Ctrl are swapped between Mac and PC, EdgeHop starts at login and connects automatically, the clipboard is shared, and the pointer doesn't cross while you're holding a mouse button.
-- **Liquid-glass ripple.** A glassy ripple plays where the cursor arrives each time it crosses between screens. You can turn it off.
+- **Liquid-glass crossing.** The screen edge resists for a moment like thick goo while a rainbow glass membrane stretches under the cursor. Then it snaps, the cursor pops out on the other screen inside a glass bubble that trails it on a strand of goo, wobbles and bursts into an iridescent ring. You can turn it off.
 - **EdgeHop branding.** It has its own name, icons and installers, and doesn't conflict with a Deskflow install.
 
 ## Download

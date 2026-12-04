@@ -664,6 +664,12 @@ void CoreProcess::onCoreIpcMessageReceived(const QString &command, const QString
     Q_EMIT missingKeyboardLayouts(args);
   } else if (command == "cursorEntered") {
     Q_EMIT cursorEntered();
+  } else if (command == "cursorLeft") {
+    Q_EMIT cursorLeft();
+  } else if (command == "edgePush") {
+    const auto parts = args.split(QLatin1Char(','));
+    if (parts.size() >= 3)
+      Q_EMIT edgePush(parts.at(0) == QLatin1String("start"), parts.at(1).toInt(), parts.at(2) == QLatin1String("remote"));
   }
 }
 
