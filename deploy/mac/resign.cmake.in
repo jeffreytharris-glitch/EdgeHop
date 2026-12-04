@@ -1,0 +1,19 @@
+# EdgeHop: runs after CPack has staged (and possibly stripped) the app, right before the DMG
+# is created, and signs the finished bundle again so the signature matches what ships.
+# Apple silicon Macs refuse to launch code whose signature doesn't match.
+file(GLOB_RECURSE _apps LIST_DIRECTORIES true "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.app")
+foreach(_app IN LISTS _apps)
+  if(IS_DIRECTORY "${_app}" AND _app MATCHES "@CMAKE_PROJECT_PROPER_NAME@\\.app$")
+    message(STATUS "Re-signing ${_app}")
+    execute_process(
+      COMMAND /usr/bin/codesign --force --deep --options runtime --sign "@_codesign_identity@" "${_app}"
+      RESULT_VARIABLE _rc)
+    if(NOT _rc EQUAL 0)
+      message(FATAL_ERROR "codesign failed for ${_app}")
+    endif()
+    execute_process(COMMAND /usr/bin/codesign --verify --deep --strict "${_app}" RESULT_VARIABLE _rc)
+    if(NOT _rc EQUAL 0)
+      message(FATAL_ERROR "signature check failed for ${_app}")
+    endif()
+  endif()
+endforeach()

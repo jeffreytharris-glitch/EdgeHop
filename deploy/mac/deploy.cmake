@@ -24,4 +24,10 @@ if (OSX_BUNDLE)
   set(CPACK_DMG_VOLUME_NAME "${CMAKE_PROJECT_PROPER_NAME}")
   set(CPACK_DMG_SLA_USE_RESOURCE_FILE_LICENSE ON)
   set(CPACK_GENERATOR "DragNDrop")
+
+  # EdgeHop: stripping after macdeployqt signed the app breaks its signature, which Apple
+  # silicon Macs won't run. Don't strip, and re-sign the staged app just before the DMG.
+  set(CPACK_STRIP_FILES FALSE)
+  configure_file("${MY_DIR}/resign.cmake.in" "${CMAKE_BINARY_DIR}/edgehop-resign.cmake" @ONLY)
+  set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_BINARY_DIR}/edgehop-resign.cmake")
 endif()
