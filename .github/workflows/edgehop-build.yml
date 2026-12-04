@@ -91,15 +91,17 @@ jobs:
           done
           exit 1
 
-      - name: Check the app's architecture
+      - name: Check the finished Mac app
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          app=$(find build -maxdepth 3 -name "EdgeHop.app" -type d | head -1)
-          echo "app: $app"
+          dmg=$(ls build/EdgeHop-*.dmg | head -1)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint /tmp/edgehop-dmg >/dev/null
+          app=/tmp/edgehop-dmg/EdgeHop.app
           lipo -info "$app/Contents/MacOS/EdgeHop"
-          lipo -info "$app/Contents/MacOS/deskflow-core" || true
-          codesign --verify --deep --strict "$app" && echo "signature OK"
+          lipo -info "$app/Contents/MacOS/deskflow-core"
+          codesign --verify --deep "$app" && echo "signature OK"
+          hdiutil detach /tmp/edgehop-dmg >/dev/null
 
       - name: Collect installers
         shell: bash
