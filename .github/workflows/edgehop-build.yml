@@ -103,7 +103,26 @@ jobs:
           lipo -info "$app/Contents/MacOS/EdgeHop"
           lipo -info "$app/Contents/MacOS/deskflow-core"
           codesign --verify --deep --strict "$app" && echo "signature OK"
+          # every piece of code must carry the same signer, or macOS refuses to load it
+          bad=0
+          while IFS= read -r f; do
+            team=$( (codesign -dv "$f" 2>&1 || true) | sed -n 's/^TeamIdentifier=//p')
+            if [ -n "$team" ] && [ "$team" != "not set" ]; then echo "mismatched signer ($team): $f"; bad=1; fi
+          done < <(find "$app/Contents" -maxdepth 4 \( -name "*.dylib" -o -name "*.framework" -o -path "*/Contents/MacOS/*" \) -not -type l)
+          (codesign -dv "$app" 2>&1 || true) | grep -E "flags=|TeamIdentifier" || true
+          # actually launch it (only possible where the CPU matches): dyld errors abort at once
+          if [ "$(uname -m)" = "$(lipo -archs "$app/Contents/MacOS/EdgeHop")" ]; then
+            cp -R "$app" "$RUNNER_TEMP/EdgeHop.app"
+            set +e
+            # perl's alarm stands in for `timeout`, which macOS doesn't have
+            QT_QPA_PLATFORM=offscreen perl -e 'alarm shift; exec @ARGV' 8 "$RUNNER_TEMP/EdgeHop.app/Contents/MacOS/EdgeHop"
+            rc=$?
+            set -e
+            echo "launch test exit code: $rc (142 = still running after 8 s = good)"
+            if [ "$rc" != "142" ] && [ "$rc" != "0" ]; then bad=1; fi
+          fi
           hdiutil detach /tmp/edgehop-dmg >/dev/null
+          exit $bad
 
       - name: Collect installers
         shell: bash

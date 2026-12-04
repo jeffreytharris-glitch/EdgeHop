@@ -1,19 +1,51 @@
-# EdgeHop: runs after CPack has staged (and possibly stripped) the app, right before the DMG
-# is created, and signs the finished bundle again so the signature matches what ships.
-# Apple silicon Macs refuse to launch code whose signature doesn't match.
+# EdgeHop: runs after CPack has staged the app, right before the DMG is created.
+# Signs every piece of code in the bundle from the inside out with the same (ad-hoc)
+# identity, so the app and its Qt frameworks match. No hardened runtime: its library
+# validation rejects frameworks whose signer differs, and it's only needed for notarization.
+set(_id "@_codesign_identity@")
+
+function(_edgehop_sign path)
+  execute_process(COMMAND /usr/bin/codesign --force --sign "${_id}" --timestamp=none "${path}"
+                  RESULT_VARIABLE rc ERROR_VARIABLE err)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "codesign failed for ${path}: ${err}")
+  endif()
+endfunction()
+
 file(GLOB_RECURSE _apps LIST_DIRECTORIES true "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.app")
 foreach(_app IN LISTS _apps)
-  if(IS_DIRECTORY "${_app}" AND _app MATCHES "@CMAKE_PROJECT_PROPER_NAME@\\.app$")
-    message(STATUS "Re-signing ${_app}")
-    execute_process(
-      COMMAND /usr/bin/codesign --force --deep --options runtime --sign "@_codesign_identity@" "${_app}"
-      RESULT_VARIABLE _rc)
-    if(NOT _rc EQUAL 0)
-      message(FATAL_ERROR "codesign failed for ${_app}")
+  if(NOT IS_DIRECTORY "${_app}" OR NOT _app MATCHES "@CMAKE_PROJECT_PROPER_NAME@\\.app$")
+    continue()
+  endif()
+  message(STATUS "Signing ${_app}")
+
+  # 1) loose libraries and plugins
+  file(GLOB_RECURSE _dylibs "${_app}/Contents/*.dylib")
+  foreach(f IN LISTS _dylibs)
+    if(NOT IS_SYMLINK "${f}")
+      _edgehop_sign("${f}")
     endif()
-    execute_process(COMMAND /usr/bin/codesign --verify --deep --strict "${_app}" RESULT_VARIABLE _rc)
-    if(NOT _rc EQUAL 0)
-      message(FATAL_ERROR "signature check failed for ${_app}")
+  endforeach()
+
+  # 2) frameworks (each one as a bundle)
+  file(GLOB _frameworks LIST_DIRECTORIES true "${_app}/Contents/Frameworks/*.framework")
+  foreach(f IN LISTS _frameworks)
+    _edgehop_sign("${f}")
+  endforeach()
+
+  # 3) helper executables next to the main one (deskflow-core, ...)
+  file(GLOB _exes "${_app}/Contents/MacOS/*")
+  foreach(f IN LISTS _exes)
+    if(NOT f MATCHES "/@CMAKE_PROJECT_PROPER_NAME@$")
+      _edgehop_sign("${f}")
     endif()
+  endforeach()
+
+  # 4) the app itself
+  _edgehop_sign("${_app}")
+
+  execute_process(COMMAND /usr/bin/codesign --verify --deep --strict "${_app}" RESULT_VARIABLE rc ERROR_VARIABLE err)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "signature check failed for ${_app}: ${err}")
   endif()
 endforeach()
