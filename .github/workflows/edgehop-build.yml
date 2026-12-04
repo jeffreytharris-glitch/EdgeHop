@@ -28,7 +28,7 @@ jobs:
             arch: amd64
             qt-version: "6.12"
           - name: macos-apple-silicon
-            runs-on: macos-14
+            runs-on: macos-15
             qt-version: "6.12"
             config-args: '-DCMAKE_OSX_ARCHITECTURES="arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=14'
           - name: macos-intel
