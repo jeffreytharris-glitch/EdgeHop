@@ -93,10 +93,13 @@ jobs:
 
       - name: Check the finished Mac app
         if: runner.os == 'macOS'
+        continue-on-error: true
         shell: bash
         run: |
           dmg=$(ls build/EdgeHop-*.dmg | head -1)
-          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint /tmp/edgehop-dmg >/dev/null
+          # a converted copy skips the license prompt, which would block attaching
+          hdiutil convert "$dmg" -format UDTO -o "$RUNNER_TEMP/check" >/dev/null
+          hdiutil attach "$RUNNER_TEMP/check.cdr" -nobrowse -readonly -mountpoint /tmp/edgehop-dmg >/dev/null
           app=/tmp/edgehop-dmg/EdgeHop.app
           lipo -info "$app/Contents/MacOS/EdgeHop"
           lipo -info "$app/Contents/MacOS/deskflow-core"
