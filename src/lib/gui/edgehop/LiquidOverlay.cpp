@@ -102,11 +102,11 @@ inline Rgb mix(const Rgb &a, const Rgb &b, float t)
 }
 inline Rgb warmAt(float var)
 {
-  return mix({1.00f, 0.66f, 0.20f}, {1.00f, 0.33f, 0.42f}, var);
+  return mix({1.00f, 0.76f, 0.26f}, {1.00f, 0.46f, 0.20f}, var);
 }
 inline Rgb coolAt(float var)
 {
-  return mix({0.24f, 0.57f, 1.00f}, {0.66f, 0.36f, 1.00f}, var);
+  return mix({0.22f, 0.58f, 1.00f}, {0.47f, 0.38f, 1.00f}, var);
 }
 constexpr Rgb kWhiteHot{1.0f, 0.985f, 0.95f};
 
@@ -129,11 +129,13 @@ struct Acc
 //! The glossy, dispersed rim: t is the distance inside the surface (px), s scales the profile.
 inline void rimLight(Acc &acc, float t, float s, float intensity, float var)
 {
-  if (t < -3 * s || t > 7 * s || intensity <= 0.001f)
+  if (t < -3 * s || t > 8 * s || intensity <= 0.001f)
     return;
-  acc.over(coolAt(var), 0.72f * intensity * gauss(t, 3.0f * s, 1.3f * s));
-  acc.over(warmAt(var), 0.88f * intensity * gauss(t, 0.6f * s, 0.8f * s));
-  acc.over(kWhiteHot, 0.95f * intensity * gauss(t, 1.75f * s, 0.85f * s));
+  // warm fringe on the outside, a thick glossy white core, cool fringe on the inside
+  acc.over(warmAt(var), 0.85f * intensity * gauss(t, 0.35f * s, 0.55f * s));
+  acc.over(coolAt(var), 0.80f * intensity * gauss(t, 3.2f * s, 0.9f * s));
+  acc.over(kWhiteHot, 0.28f * intensity * gauss(t, 1.9f * s, 2.0f * s));
+  acc.over(kWhiteHot, 1.00f * intensity * gauss(t, 1.65f * s, 0.7f * s));
 }
 
 //! Bilinear fetch from the (premultiplied, opaque) screen snapshot.
@@ -702,12 +704,12 @@ void LiquidOverlay::renderGlass(QPainter &p, const Scene &scene)
               const float rimW = 0.30f * domRadius + 1.5f;
               const float rim = std::exp(-d / rimW);
               // lens: strong bending at the rim, gentle magnification in the middle
-              const float bend = (3.0f + 0.42f * domRadius) * rim * (0.6f + 0.4f * size);
-              const float mag = 0.10f * size * (1 - rim);
+              const float bend = (4.0f + 0.62f * domRadius) * rim * (0.6f + 0.4f * size);
+              const float mag = 0.20f * size * (1 - rim);
               const float fu = -nu * bend + (cu - u) * mag, fv = -nv * bend + (cv - v) * mag;
               ox += (m11 * fu + m21 * fv) * c;
               oy += (m12 * fu + m22 * fv) * c;
-              disp += (0.10f + 0.40f * rim) * irid * c;
+              disp += (0.03f + 0.13f * rim) * irid * c;
               wsum += c;
               cov = std::max(cov, c);
 
@@ -740,12 +742,12 @@ void LiquidOverlay::renderGlass(QPainter &p, const Scene &scene)
             if (std::abs(xr) < rHW) {
               const float s = xr / rHW;
               const float c = std::min(1.0f, (rHW - std::abs(xr)) * 1.2f) * rA;
-              const float amp = 0.9f * rHW + 3.0f;
+              const float amp = 0.55f * rHW + 2.0f;
               const float bend = amp * s * (1 - s * s) * 2.6f;
               const float fu = -nu * bend, fv = -nv * bend;
               ox += (m11 * fu + m21 * fv) * c;
               oy += (m12 * fu + m22 * fv) * c;
-              disp += 0.45f * c;
+              disp += 0.28f * c;
               wsum += c;
               cov = std::max(cov, c);
               // faint inner edge
