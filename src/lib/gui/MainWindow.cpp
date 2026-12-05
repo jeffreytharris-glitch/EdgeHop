@@ -1409,6 +1409,16 @@ void MainWindow::edgehopSetup()
 
   m_liquid = new edgehop::LiquidOverlay();
   connect(this, &QObject::destroyed, m_liquid, &QObject::deleteLater);
+  if (edgehop::EdgeHopPanel::rippleEnabled()) {
+    // thicker goo than earlier versions had (they used 340 ms)
+    if (Settings::value(Settings::Server::EnableSwitchDelay).toBool() &&
+        Settings::value(Settings::Server::SwitchDelay).toInt() < edgehop::kGooMs) {
+      Settings::setValue(Settings::Server::SwitchDelay, edgehop::kGooMs);
+      Settings::save();
+    }
+    // the glass refracts the screen under it, which macOS only allows with Screen Recording
+    QTimer::singleShot(1500, this, [] { edgehop::LiquidOverlay::requestCapturePermissionOnce(); });
+  }
   connect(&m_coreProcess, &CoreProcess::cursorEntered, this, [this] {
     if (edgehop::EdgeHopPanel::rippleEnabled()) // give the core a moment to place the cursor
       QTimer::singleShot(12, m_liquid, &edgehop::LiquidOverlay::emerge);
@@ -1486,7 +1496,7 @@ void MainWindow::edgehopArrange()
   const bool liquid = edgehop::EdgeHopPanel::rippleEnabled();
   Settings::setValue(Settings::Server::EnableSwitchDelay, liquid);
   if (liquid)
-    Settings::setValue(Settings::Server::SwitchDelay, 340);
+    Settings::setValue(Settings::Server::SwitchDelay, edgehop::kGooMs);
 
   m_serverConfig.arrangeTwoComputers(peer, edgehop::EdgeHopPanel::peerSide(), swap);
   Settings::save();

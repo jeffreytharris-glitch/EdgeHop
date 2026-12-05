@@ -5,6 +5,7 @@
  */
 
 #include "Pairing.h"
+#include "LiquidOverlay.h"
 
 #include "common/Settings.h"
 #include "gui/TlsUtility.h"
@@ -447,7 +448,7 @@ void PairingService::handleClient(const QStringList &f, const QHostAddress &from
     if (from != m_fxServerAddress)
       return;
     if (f.at(2) == QLatin1String("PUSH"))
-      Q_EMIT fxReceived(true, f.size() >= 4 ? f.at(3).toInt() : 340);
+      Q_EMIT fxReceived(true, f.size() >= 4 ? f.at(3).toInt() : kGooMs);
     else if (f.at(2) == QLatin1String("CANCEL"))
       Q_EMIT fxReceived(false, 0);
     return;

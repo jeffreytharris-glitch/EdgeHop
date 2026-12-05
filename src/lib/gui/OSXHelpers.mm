@@ -9,6 +9,7 @@
 #import <Cocoa/Cocoa.h>
 #import <CoreData/CoreData.h>
 #import <Foundation/Foundation.h>
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <UserNotifications/UNNotification.h>
 #import <UserNotifications/UNNotificationContent.h>
 #import <UserNotifications/UNNotificationTrigger.h>
@@ -17,6 +18,8 @@
 #import <objc/runtime.h>
 
 #import <QtGlobal>
+
+#include <cmath>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -206,3 +209,122 @@ bool setMacLoginItemEnabled(bool enabled)
     qWarning("edgehop: login item change failed: %s", error.localizedDescription.UTF8String);
   return ok;
 }
+
+// ---------------------------------------------------------------- EdgeHop screen capture
+
+bool macScreenCaptureAllowed()
+{
+  return CGPreflightScreenCaptureAccess();
+}
+
+void macRequestScreenCapture()
+{
+  CGRequestScreenCaptureAccess();
+}
+
+namespace {
+void finishCapture(std::function<void(const QImage &)> *done, const QImage &image)
+{
+  QImage copy = image;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    (*done)(copy);
+    delete done;
+  });
+}
+} // namespace
+
+void macCaptureScreenRect(const QRect &rect, void *overlayNsView, std::function<void(const QImage &)> done)
+{
+  if (@available(macOS 14.0, *)) {
+    if (!CGPreflightScreenCaptureAccess() || rect.isEmpty()) {
+      done(QImage());
+      return;
+    }
+    const CGRect r = CGRectMake(rect.x(), rect.y(), rect.width(), rect.height());
+    CGDirectDisplayID displayId = 0;
+    uint32_t count = 0;
+    if (CGGetDisplaysWithRect(r, 1, &displayId, &count) != kCGErrorSuccess || count == 0) {
+      done(QImage());
+      return;
+    }
+    const CGRect bounds = CGDisplayBounds(displayId);
+    CGFloat scale = 2.0;
+    for (NSScreen *screen in [NSScreen screens]) {
+      NSNumber *number = screen.deviceDescription[@"NSScreenNumber"];
+      if (number != nil && number.unsignedIntValue == displayId)
+        scale = screen.backingScaleFactor;
+    }
+    CGWindowID exclude = 0;
+    if (overlayNsView != nullptr) {
+      NSWindow *window = ((__bridge NSView *)overlayNsView).window;
+      if (window != nil)
+        exclude = CGWindowID(window.windowNumber);
+    }
+
+    auto *callback = new std::function<void(const QImage &)>(std::move(done));
+    [SCShareableContent
+        getShareableContentExcludingDesktopWindows:NO
+                               onScreenWindowsOnly:YES
+                                 completionHandler:^(SCShareableContent *content, NSError *error) {
+                                   SCDisplay *display = nil;
+                                   for (SCDisplay *d in content.displays) {
+                                     if (d.displayID == displayId)
+                                       display = d;
+                                   }
+                                   if (error != nil || display == nil) {
+                                     finishCapture(callback, QImage());
+                                     return;
+                                   }
+                                   NSMutableArray<SCWindow *> *excluded = [NSMutableArray array];
+                                   for (SCWindow *w in content.windows) {
+                                     if (exclude != 0 && w.windowID == exclude)
+                                       [excluded addObject:w];
+                                   }
+                                   SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:display
+                                                                                     excludingWindows:excluded];
+                                   SCStreamConfiguration *config = [[SCStreamConfiguration alloc] init];
+                                   config.sourceRect = CGRectMake(
+                                       r.origin.x - bounds.origin.x, r.origin.y - bounds.origin.y, r.size.width,
+                                       r.size.height
+                                   );
+                                   config.width = size_t(std::lround(r.size.width * scale));
+                                   config.height = size_t(std::lround(r.size.height * scale));
+                                   config.showsCursor = NO;
+                                   config.colorSpaceName = kCGColorSpaceSRGB;
+                                   [SCScreenshotManager
+                                       captureImageWithFilter:filter
+                                                configuration:config
+                                            completionHandler:^(CGImageRef image, NSError *captureError) {
+                                              QImage out;
+                                              if (image != nullptr && captureError == nil) {
+                                                const size_t w = CGImageGetWidth(image);
+                                                const size_t h = CGImageGetHeight(image);
+                                                out = QImage(int(w), int(h), QImage::Format_ARGB32_Premultiplied);
+                                                out.fill(Qt::black);
+                                                CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+                                                CGContextRef ctx = CGBitmapContextCreate(
+                                                    out.bits(), w, h, 8, size_t(out.bytesPerLine()), space,
+                                                    kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host
+                                                );
+                                                if (ctx != nullptr) {
+                                                  CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), image);
+                                                  CGContextRelease(ctx);
+                                                } else {
+                                                  out = QImage();
+                                                }
+                                                CGColorSpaceRelease(space);
+                                                if (!out.isNull())
+                                                  out.setDevicePixelRatio(double(scale));
+                                              }
+                                              finishCapture(callback, out);
+                                            }];
+#if !__has_feature(objc_arc)
+                                   [filter release];
+                                   [config release];
+#endif
+                                 }];
+    return;
+  }
+  done(QImage());
+}
+

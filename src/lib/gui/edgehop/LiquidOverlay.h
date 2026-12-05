@@ -8,6 +8,7 @@
 
 #include <QElapsedTimer>
 #include <QImage>
+#include <QList>
 #include <QPointF>
 #include <QTransform>
 #include <QWidget>
@@ -15,6 +16,9 @@
 class QTimer;
 
 namespace edgehop {
+
+//! How long the screen edge holds the cursor back (the "thick goo"), in ms.
+constexpr int kGooMs = 470;
 
 /**
  * @brief Click-through, always-on-top window that draws the "liquid glass" screen crossing.
@@ -26,10 +30,12 @@ namespace edgehop {
  *  - pressStart(): the cursor presses into the edge; a glass membrane stretches and strains.
  *  - popOut():     the membrane snaps; the cursor is gone through it, droplets fling back.
  *  - emerge():     on the other computer the cursor pops out of the edge inside a glass
- *                  bubble that trails it, wobbles and bursts into an iridescent ring.
+ *                  bubble that follows it on a short leash, tears free and bursts into a
+ *                  glass ripple.
  *
- * The goo is rendered per pixel as metaballs with a thin-film (rainbow) rim, fresnel edge,
- * specular hot spot and colored bloom; rings and edge light use QPainter gradients.
+ * The glass is clear: a snapshot of the screen under the window is refracted through it per
+ * pixel (with a little chromatic dispersion), and the rim carries an iPad-style glossy white
+ * edge with warm and cool spectral fringes. The snapshot is taken without this window.
  */
 class LiquidOverlay : public QWidget
 {
@@ -41,6 +47,9 @@ public:
   void pressCancel();
   void popOut();
   void emerge();
+
+  //! Asks for Screen Recording on macOS once, so the glass can refract the screen.
+  static void requestCapturePermissionOnce();
 
 protected:
   void paintEvent(QPaintEvent *event) override;
@@ -61,19 +70,39 @@ private:
     qreal ru, rv; // radii along u and v
   };
 
+  struct Ring
+  {
+    QPointF center;
+    qreal radius = 0;
+    qreal halfWidth = 0;
+    qreal alpha = 0;
+  };
+
+  struct Scene
+  {
+    QList<Ball> balls;
+    qreal gooAlpha = 0;
+    qreal iridescence = 1;
+    Ring ring;
+    qreal lightLength = 0;
+    qreal lightAlpha = 0;
+  };
+
   bool anchorAtCursor();
+  void ensureNative();
+  void captureBackdrop();
   void begin(Phase phase);
   void tick();
   QPointF cursorInFrame() const;
-  void renderGoo(QPainter &p, const QList<Ball> &balls, qreal iridescence, qreal alpha);
-  void paintRing(QPainter &p, const QPointF &c, qreal radius, qreal width, qreal alpha) const;
+  Scene buildScene() const;
+  void renderGlass(QPainter &p, const Scene &scene);
   void paintEdgeLight(QPainter &p, qreal halfLength, qreal alpha) const;
 
   QTimer *m_timer = nullptr;
   QElapsedTimer m_clock;
   Phase m_phase = Phase::Idle;
   qreal m_elapsed = 0;    // ms in the current phase
-  qreal m_pressMs = 340;  // how long the edge resists
+  qreal m_pressMs = kGooMs; // how long the edge resists
   qreal m_pressLevel = 0; // tension reached when the press ended (for cancel / pop)
   qint64 m_anchorTime = 0;
 
@@ -81,7 +110,14 @@ private:
   QTransform m_inverse; // window -> edge frame
   QPointF m_bubble;     // emerge: bubble position (edge frame)
   QPointF m_bubbleVel;
+  qreal m_popMs = 0;    // emerge: when the bubble tears free and bursts
   bool m_nativeConfigured = false;
+
+  // what was on screen under the window, refracted through the glass
+  QImage m_backdrop;
+  QRect m_backdropRect;      // global, logical
+  QElapsedTimer m_backdropAge; // fades the refraction in when the snapshot arrives late
+  quint64 m_captureId = 0;
 };
 
 } // namespace edgehop

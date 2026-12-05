@@ -131,3 +131,8 @@ target_link_libraries(${target}
     Qt6::Widgets
     Qt6::Network
 )
+
+if(APPLE)
+  # EdgeHop: refraction snapshot for the liquid glass crossing (macOS 14+, weak so 12-13 still run)
+  target_link_libraries(${target} PUBLIC "-weak_framework ScreenCaptureKit" "-framework CoreGraphics")
+endif()
