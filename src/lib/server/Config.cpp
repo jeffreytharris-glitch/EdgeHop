@@ -9,6 +9,7 @@
 #include "server/Config.h"
 
 #include "base/IEventQueue.h"
+#include "base/Log.h"
 #include "common/KeyboardModifier.h"
 #include "deskflow/KeyMap.h"
 #include "deskflow/KeyTypes.h"
@@ -22,6 +23,28 @@
 #include <ostream>
 
 using namespace deskflow::string;
+
+namespace {
+// EdgeHop: true when keys typed on this computer should reach `computer` with Ctrl and
+// Super (Windows key / Command) swapped, so Ctrl+C on a PC keyboard is Command+C on the Mac
+// and Command+C on a Mac keyboard is Ctrl+C on the PC. This is read straight from the
+// pairing settings so it can't be lost by the per-computer modifier settings.
+bool edgehopSwapFor(const QString &computer)
+{
+  const auto peer = Settings::value(QStringLiteral("edgehop/peerName")).toString();
+  if (peer.isEmpty() || peer.compare(computer, Qt::CaseInsensitive) != 0)
+    return false;
+  if (Settings::value(QStringLiteral("edgehop/swapModifiers")).toString() == QLatin1String("false"))
+    return false;
+#if defined(Q_OS_MACOS)
+  const bool thisIsMac = true;
+#else
+  const bool thisIsMac = false;
+#endif
+  const bool peerIsMac = Settings::value(QStringLiteral("edgehop/peerOs")).toString() == QLatin1String("mac");
+  return thisIsMac != peerIsMac;
+}
+} // namespace
 
 namespace deskflow::server {
 //
@@ -101,6 +124,11 @@ bool Config::addComputer(const std::string &name)
   auto ctrlModifier = Settings::value(Settings::Computer::ModifierCtrl.arg(computer)).toString();
   if (ctrlModifier.isEmpty())
     ctrlModifier = kModifierNameCtrl;
+  const bool edgehopSwap = edgehopSwapFor(computer);
+  if (edgehopSwap) {
+    ctrlModifier = kModifierNameSuper;
+    LOG_INFO("edgehop: ctrl and super swapped for \"%s\"", name.c_str());
+  }
   addOption(name, kOptionModifierMapForControl, modifierIDValueFromString(ctrlModifier));
 
   auto metaModifier = Settings::value(Settings::Computer::ModifierMeta.arg(computer)).toString();
@@ -116,6 +144,8 @@ bool Config::addComputer(const std::string &name)
   auto superModifier = Settings::value(Settings::Computer::ModifierSuper.arg(computer)).toString();
   if (superModifier.isEmpty())
     superModifier = kModifierNameSuper;
+  if (edgehopSwap)
+    superModifier = kModifierNameCtrl;
   addOption(name, kOptionModifierMapForSuper, modifierIDValueFromString(superModifier));
 
   return true;

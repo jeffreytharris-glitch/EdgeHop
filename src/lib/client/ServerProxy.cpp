@@ -792,6 +792,8 @@ void ServerProxy::setOptions()
     if (id != kKeyModifierIDNull) {
       m_modifierTranslationTable[id] = std::clamp<KeyModifierMask>(options[i + 1], 0, kKeyModifierIDLast - 1);
       LOG_VERBOSE("modifier %d mapped to %d", id, m_modifierTranslationTable[id]);
+      if (id == kKeyModifierIDControl && m_modifierTranslationTable[id] == kKeyModifierIDSuper)
+        LOG_INFO("keyboard: the other computer's ctrl key arrives here as command (super)");
     }
   }
 }
